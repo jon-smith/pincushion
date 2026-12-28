@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: rustup show active-toolchain
+      - name: Install embedded target
+        run: rustup target add thumbv8m.main-none-eabihf
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Lint host code and tests
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test host code
+        run: cargo test --workspace --locked
+      - name: Check embedded core
+        run: cargo check -p air-quality-core --lib --target thumbv8m.main-none-eabihf --locked

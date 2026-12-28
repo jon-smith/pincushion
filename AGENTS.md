@@ -7,7 +7,11 @@
 - Write functions that are easy to follow line by line. Extract meaningful steps into descriptively named functions; avoid unnecessary indirection.
 - Prefer immutable data, explicit inputs and outputs, pure transformations, and side effects at boundaries. Use straightforward Rust when it reads better than iterator chains or abstractions.
 - Use domain types and enums to enforce constraints. Validate at construction boundaries and preserve invariants through the type's API.
-- Add tests for key behaviour, subtle invariants, and likely regressions. Prefer focused integration tests for cross-component guarantees over tests that mirror implementation.
+- Add tests for key behaviour, subtle invariants, and likely regressions; avoid tests that merely mirror implementation.
+- Put focused tests of a type or module in a `#[cfg(test)] mod tests` beside its implementation (`lib.rs` for a small crate). Exercising public methods alone is not a reason to use `tests/`.
+- Reserve `tests/` for meaningful integration boundaries: cooperating components, adapters, or end-to-end scenarios tested as an external crate consumer. Choose placement by the behaviour under test, not whether it is publicly accessible.
+- Declare test-only libraries under `[dev-dependencies]` and keep host-only test code and imports inside `#[cfg(test)]` modules.
+- Enforce production `no_std` compatibility in CI with `cargo check -p air-quality-core --lib --target thumbv8m.main-none-eabihf --locked`; add equivalent checks for future embedded libraries. This catches accidental `std` dependencies. `#![no_std]` alone does not prohibit explicitly linking `std`.
 - Avoid panic paths; use checked operations and return errors. Treat sensor failures, unavailable readings, and storage failures as expected states.
 - Keep each project’s application core allocation-free and `no_std`. Keep host dependencies, hardware drivers, and executor choices outside it.
 - Put reusable simulation/test/display utilities in `crates/` and experiment packages in `projects/<name>/`. Shared crates must not depend on project crates or contain project-specific models, layouts, or storage schemas.
