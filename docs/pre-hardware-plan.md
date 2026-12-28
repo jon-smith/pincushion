@@ -136,7 +136,7 @@ when implemented. Firmware builds get their own checks and target configuration.
 
 ## Phase 2 behaviour
 
-`air-quality-core` has no dependencies, heap allocation, runtime, or host clock.
+`air-quality-core` requires no heap allocation, runtime, or host clock.
 Measurements use nonzero integer CO₂ ppm, signed centidegrees Celsius, and bounded
 humidity centipercent. Temperature rejects values below absolute zero and supports
 −273.15°C through 327.67°C. These bounds do not describe a particular sensor's
@@ -170,6 +170,21 @@ Feed each timestamp and active input into the project core. Model faults as
 project inputs. The [button example](../crates/pincushion-sim/tests/button_led.rs)
 shows how to use the same runner without air-quality types. Workspace tests
 and Clippy cover new host members automatically.
+
+## Phase 4 display
+
+The shared renderer draws the latest values and a rolling 24-hour CO₂ chart.
+The vertical scale starts at 400–1,000 ppm and expands to include all visible
+values. Missing or invalid CO₂, acquisition faults and intervals longer than the
+stale threshold break the trace. The header reports acquisition freshness.
+Fields show `--` when missing and `ERR` when invalid.
+
+The host allocates one grayscale byte per pixel (120,000 bytes at 400 × 300).
+Firmware can supply a `BinaryColor` or four-level `Gray2` drawing target.
+The simulator defaults to monochrome. Add `--gray` for four levels. Actual
+panel support and refresh modes still need hardware verification. Run
+`cargo run --locked -p air-quality-sim -- --png` for a headless image or
+replace `--png` with `--preview` to open it in the desktop viewer.
 
 ## Completion criteria
 

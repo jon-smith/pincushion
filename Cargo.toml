@@ -1,8 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/pincushion-sim", "projects/air-quality/core", "projects/air-quality/sim"]
+members = ["crates/pincushion-display", "crates/pincushion-sim", "projects/air-quality/core", "projects/air-quality/sim"]
 
 [workspace.dependencies]
+embedded-graphics = "0.8"
+heapless = "0.9"
+png = "0.18"
+pincushion-display = { path = "crates/pincushion-display" }
 pincushion-sim = { path = "crates/pincushion-sim" }
 air-quality-core = { path = "projects/air-quality/core" }
 

@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+pincushion-display.workspace = true
 air-quality-core.workspace = true
 pincushion-sim.workspace = true
 

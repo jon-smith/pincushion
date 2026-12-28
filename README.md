@@ -8,9 +8,26 @@ connecting hardware.
 
 ## Status
 
-Phase 3 adds a reusable virtual clock and scripted inputs in `pincushion-sim`.
-The air-quality simulator runs the same `no_std` core intended for firmware.
-Display rendering and persistence follow in later phases.
+Phase 4 adds a 400 × 300 dashboard with two or four grey levels to the desktop simulator.
+The allocation-free renderer in `air-quality-core` draws to an
+`embedded-graphics` target. The host crate `pincushion-display` provides a
+framebuffer, PNG export and desktop preview.
+
+## Preview the dashboard
+
+```sh
+cargo run --locked -p air-quality-sim -- --preview
+cargo run --locked -p air-quality-sim -- 3 --png
+```
+
+Both commands replace `simulator-output/air-quality.png` with a snapshot at
+the final sample. `--preview` opens the system image viewer. Use `--png` for
+headless export. Run from the workspace root to use the ignored output directory.
+
+Add `--gray` to either command for four levels (black, dark grey, light grey
+and white). This writes `simulator-output/air-quality-gray.png` alongside the
+default black-and-white export. For example, run
+`cargo run --locked -p air-quality-sim -- --gray --preview`.
 
 ## Run the simulator
 
@@ -62,8 +79,7 @@ by the caller; no hardware timing policy is hard-coded.
 
 Reusable host tools live in `crates/`; experiments live in
 `projects/<name>/`, each with its own core, simulator runner, and firmware packages.
-The first experiment will establish deterministic clock/scenario utilities and
-headless display preview/export that later projects can reuse. Shared tools stay
+The simulator and framebuffer can be reused independently. Shared tools stay
 independent of project-specific sensor models, UI layouts, and storage formats.
 This starts with application simulation; MCU instruction emulation is a separate
 future choice.
@@ -71,7 +87,7 @@ future choice.
 ## First experiment
 
 The simulator models CO₂, temperature, and relative humidity, with
-bounded history and missing-data handling. Monochrome rendering is planned.
+bounded history and missing-data handling. The dashboard shows current values and a CO₂ chart.
 RP2350 firmware and an SCD41 are provisional hardware choices. The exact board,
 display dimensions/controller revision, storage budget, and sampling policy remain
 to be confirmed. A 400 × 300 preview is an initial design assumption.

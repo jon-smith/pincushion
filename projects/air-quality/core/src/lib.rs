@@ -1,5 +1,6 @@
 //! Deterministic air-quality application state, independent of clocks and hardware.
 #![no_std]
+pub mod display;
 
 use core::num::{NonZeroU16, NonZeroU64};
 
