@@ -114,22 +114,48 @@ or host backends. Add explicit feature/target checks for supported configuration
 
 ## Validation as code arrives
 
-These are planned commands, not available in the foundation-only repository:
+Phase 2 implements the workspace, inherited lints, application core, and required
+`check` CI job. The current validation commands are:
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy -p pincushion-sim -p pincushion-display -p air-quality-core -p air-quality-sim --all-targets --locked -- -D warnings
-cargo test -p pincushion-sim -p pincushion-display -p air-quality-core -p air-quality-sim --locked
-cargo check -p air-quality-core --target thumbv8m.main-none-eabihf --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+rustup target add thumbv8m.main-none-eabihf
+cargo check -p air-quality-core --lib --target thumbv8m.main-none-eabihf --locked
 ```
 
-Add package selections as their stages land; shared crates and every project get
-explicit CI coverage. Keep firmware checks separate from host workspace members.
+Host checks currently cover every workspace member. As firmware packages arrive,
+select supported host packages explicitly and add separate firmware target checks.
+Shared crates and every project must retain explicit CI coverage.
 
-Install the embedded target when stage 2 adds the cross-target check. The core must
+Install the embedded target before running the cross-target check. The core must
 compile without host-only features; a successful host test alone does not establish
 `no_std` compatibility. Document simulator/scenario commands with their actual CLI
 when implemented. Firmware builds get their own checks and target configuration.
+
+## Phase 2 behaviour
+
+`air-quality-core` has no dependencies, heap allocation, runtime, or host clock.
+Measurements use nonzero integer CO₂ ppm, signed centidegrees Celsius, and bounded
+humidity centipercent. Temperature rejects values below absolute zero and supports
+−273.15°C through 327.67°C. These bounds do not describe a particular sensor's
+accuracy or operating range. Temperature has an explicit unit type. Each reading field is independently valid, missing, or invalid; acquisition
+faults remain separate. Fresh/stale status describes acquisition age, not field
+validity. Unavailable fields do not fall back to older values.
+
+A const-generic monitor retains the latest N observations in chronological order,
+including gaps and faults. Capacity zero and duplicate/backwards event timestamps
+are rejected. Insertion is O(N); storage is N optional sample slots plus fixed
+metadata. A new missing/fault event replaces the current status while preserving
+older history. A reading becomes stale exactly at the caller's supplied threshold.
+The integer CO₂ mean includes only valid CO₂ fields, regardless of temperature or
+humidity validity. It excludes gaps/faults and rounds down, without interpolation.
+
+The sampling schedule starts at a supplied instant. Every acquisition attempt,
+including failures, advances the next deadline from the supplied attempt completion
+time to avoid catch-up bursts. Checked timestamp overflow leaves the schedule unchanged.
+Time is session-relative; persisted clock/reboot semantics remain for phase 5.
 
 ## Completion criteria
 

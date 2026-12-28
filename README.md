@@ -8,9 +8,10 @@ connecting hardware.
 
 ## Status
 
-Repository foundations only. There are no Rust crates or runnable commands yet.
-See the [pre-hardware plan](docs/pre-hardware-plan.md) for the implementation
-sequence and completion criteria.
+Phase 2 provides the dependency-free `air-quality-core` crate and CI. Desktop
+simulation, display rendering, persistence, and firmware follow in later phases.
+See the [pre-hardware plan](docs/pre-hardware-plan.md) for the sequence and
+completion criteria.
 
 ## Development conventions
 
@@ -21,9 +22,29 @@ sequence and completion criteria.
 - Deterministic simulation with explicit clocks, readings, and failure scenarios.
 - Hardware access and host dependencies kept at application boundaries.
 
-`rust-toolchain.toml` selects Rust 1.101.0, Clippy, and rustfmt. Once the workspace
-exists, each crate will inherit the workspace lint policy. Build and test commands
-will be added with the crates they validate.
+`rust-toolchain.toml` selects Rust 1.101.0, Clippy, and rustfmt. As the workspace
+is extended, each crate must inherit the workspace lint policy.
+
+## Checks
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+rustup target add thumbv8m.main-none-eabihf
+cargo check -p air-quality-core --lib --target thumbv8m.main-none-eabihf --locked
+```
+
+CI runs these checks in the required `check` job. The embedded check validates
+library compatibility, not board boot or hardware behaviour. Commit `Cargo.lock`
+for reproducible workspace checks.
+
+The core accepts session-relative timestamps and sensor observations. It retains
+a fixed number of events, including missing data and failures, and reports current
+fresh/stale/error status. Its CO₂ aggregate is a sample-weighted integer mean of
+retained valid CO₂ values. Each field independently records a valid, missing, or
+invalid measurement, preserving usable values in partial readings. Sampling intervals and stale thresholds are supplied
+by the caller; no hardware timing policy is hard-coded.
 
 ## Workspace direction
 
