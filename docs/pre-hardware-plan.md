@@ -1,0 +1,146 @@
+# Pre-hardware plan
+
+Build an offline CO₂ monitor on the desktop before connecting hardware. Keep the
+repository broad enough for future microcontroller experiments.
+
+## Architecture
+
+Agreed direction: a multi-project Rust workspace with reusable host simulation
+and test crates. Each experiment owns an allocation-free `no_std` application
+core that is shared by its desktop runner and firmware. Hardware drivers, host
+files, and runtime choices belong at the boundaries. Sensor and display choices
+for the first experiment remain provisional; see [hardware assumptions](hardware.md).
+
+Proposed layout, to be created as each stage lands:
+
+```text
+crates/
+  pincushion-sim/          # host clock, scenario execution, scripted inputs/faults
+  pincushion-display/      # host framebuffer preview/export; optional window backend
+projects/
+  air-quality/
+    core/                 # measurements, history, sampling, UI and storage format
+    sim/                  # thin runner plus air-quality scenarios and assertions
+    firmware/
+      rp2350/             # board-specific binary, added after board confirmation
+```
+
+All packages live in one root Cargo workspace, with shared toolchain, lint policy,
+and dependency versions. Future experiments add `projects/<name>/` packages and
+reuse the same host tools without depending on the air-quality project.
+
+Reusable crates must not depend on project crates or contain CO₂ models, sensor
+thresholds, chart layouts, or project storage formats. The simulation crate owns
+virtual time, deterministic stepping, scripted input/failure delivery, and reusable
+scenario utilities. The display crate owns host preview/export plumbing; each
+project's core owns its device-independent drawing code. Project runners compose
+these facilities with their own application state and scenarios. Native window
+support is optional so headless tests need no window system.
+
+Keep interfaces small and driven by implemented scenarios. Introduce reusable
+utilities with the first experiment, then verify the boundary with a minimal
+second test client, such as a button/LED state machine, using the same clock and
+scenario machinery. This client is a framework integration fixture, not another
+full product. Avoid a universal device model or plugin system before it is needed.
+Only introduce a shared `no_std` interface crate if a concrete cross-project need
+emerges; application cores must never depend on host simulation crates.
+
+Here, simulation means exercising application logic through substituted inputs,
+time, storage, and display backends. Instruction-level MCU emulation is outside
+the initial scope; adding it later should be a separate backend decision.
+
+Candidate libraries include `embedded-graphics` for shared rendering and a desktop
+simulator backend. Select and verify versions when implementing; Embassy and
+hardware drivers are deferred until the board and display are confirmed.
+
+## Branch sequence
+
+Merge each stage before starting the next branch.
+
+1. **`chore/repo-foundation`**: README, agent guidance, ignore/editor rules, pinned
+   toolchain, formatter/Clippy configuration, and this plan. No application crates.
+2. **`feat/air-quality-core`**: multi-project Cargo workspace, inherited lints,
+   project-local application core, typed measurements,
+   explicit time, bounded history, aggregation, sampling decisions, and
+   missing/stale/error states. Test rollover, time gaps, arithmetic boundaries, and
+   recovery. Add host CI and a cross-target library check at this stage.
+3. **`feat/simulation-framework`**: reusable `pincushion-sim` host crate and thin
+   air-quality runner. Add deterministic normal/rising readings, failures, recovery,
+   and accelerated multi-day scenarios. Verify clock/scenario reuse with a second
+   minimal test client. Headless execution needs no native window dependencies.
+4. **`feat/air-quality-display`**: shared current-value and chart rendering, a
+   provisional monochrome layout, and reusable `pincushion-display` host preview
+   and image export. Verify
+   empty/flat history, spikes, stale readings, and chart gaps for missing samples.
+5. **`feat/air-quality-persistence`**: project-owned versioned history format and host file adapter.
+   Reuse generic fault-injection utilities without sharing domain-specific schemas.
+   Verify restart recovery, truncated data, unsupported versions, and bounded
+   retention. Defer flash implementation to hardware integration.
+6. **`chore/pre-hardware-checks`**: complete scenario/rendering CI and document the
+   repeatable demo. Add a firmware compile scaffold once the exact board is
+   confirmed; keep it independent of normal host commands.
+
+## Rust policy
+
+Carry over Firehawk's Rust 2024 toolchain and workspace lint policy when adding
+the Cargo workspace. Each crate uses `[lints] workspace = true`.
+
+```toml
+[workspace.lints.rust]
+unsafe_code = "forbid"
+warnings = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+missing_errors_doc = "allow"
+dbg_macro = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+```
+
+`clippy.toml` permits `expect` in tests. A hardware crate needing narrowly scoped
+unsafe code must explicitly override the inherited `forbid` to `deny` in that
+crate before allowing an audited boundary. Application crates retain `forbid`.
+
+Commit `Cargo.lock` when applications enter the workspace. Avoid a global embedded
+build target and broad `--all-features` checks that combine incompatible hardware
+or host backends. Add explicit feature/target checks for supported configurations.
+
+## Validation as code arrives
+
+These are planned commands, not available in the foundation-only repository:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy -p pincushion-sim -p pincushion-display -p air-quality-core -p air-quality-sim --all-targets --locked -- -D warnings
+cargo test -p pincushion-sim -p pincushion-display -p air-quality-core -p air-quality-sim --locked
+cargo check -p air-quality-core --target thumbv8m.main-none-eabihf --locked
+```
+
+Add package selections as their stages land; shared crates and every project get
+explicit CI coverage. Keep firmware checks separate from host workspace members.
+
+Install the embedded target when stage 2 adds the cross-target check. The core must
+compile without host-only features; a successful host test alone does not establish
+`no_std` compatibility. Document simulator/scenario commands with their actual CLI
+when implemented. Firmware builds get their own checks and target configuration.
+
+## Completion criteria
+
+One documented command runs a repeatable simulated day, renders current readings
+and charts, survives sensor failures, and restores saved history after restart.
+Checks cover bounded retention, time gaps, missing data, and damaged persistence.
+The same shared core passes the embedded-target check. No hardware is needed for
+this milestone; physical validation remains a separate stage.
+
+The reusable simulation crate also runs the second minimal test client without
+air-quality dependencies. Headless display utilities accept project-independent
+framebuffers. A future project can reuse the clock, scenario runner, fault
+utilities, and preview/export backend without copying the first project’s runner
+internals. Document how to add a project and include it in the validation matrix.

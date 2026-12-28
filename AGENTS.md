@@ -1,0 +1,22 @@
+# Working on Pincushion
+
+- Keep code, documentation, comments, and responses concise.
+- Prefer descriptive variable and function names to explanatory comments.
+- Document public interfaces where behaviour, constraints, or usage are not clear from names and types.
+- Comment only when intent or constraints are not clear from the code. Place comments immediately above the field, variable, or statement they explain.
+- Write functions that are easy to follow line by line. Extract meaningful steps into descriptively named functions; avoid unnecessary indirection.
+- Prefer immutable data, explicit inputs and outputs, pure transformations, and side effects at boundaries. Use straightforward Rust when it reads better than iterator chains or abstractions.
+- Use domain types and enums to enforce constraints. Validate at construction boundaries and preserve invariants through the type's API.
+- Add tests for key behaviour, subtle invariants, and likely regressions. Prefer focused integration tests for cross-component guarantees over tests that mirror implementation.
+- Avoid panic paths; use checked operations and return errors. Treat sensor failures, unavailable readings, and storage failures as expected states.
+- Keep each project’s application core allocation-free and `no_std`. Keep host dependencies, hardware drivers, and executor choices outside it.
+- Put reusable simulation/test/display utilities in `crates/` and experiment packages in `projects/<name>/`. Shared crates must not depend on project crates or contain project-specific models, layouts, or storage schemas.
+- Reuse the common virtual clock, scenario utilities, and preview/export backends across projects. Keep abstractions small and validate reuse with a second minimal test client; do not create a speculative universal device framework.
+- Inject time and sensor inputs. Tests and accelerated simulation must not depend on wall-clock sleeps or nondeterministic randomness.
+- Bound buffers, history, and retry behaviour. Document units, capacities, overflow behaviour, and memory costs where they affect correctness.
+- Forbid unsafe code in application crates. If a hardware boundary requires local unsafe code, scope the lint exception narrowly and document the safety invariant; do not weaken the workspace policy globally.
+- Keep host builds independent of firmware targets. Do not set a workspace-wide default embedded target or assume every feature combination is compatible.
+- Keep changes focused. Run relevant formatting, linting, and tests when available; report checks that cannot run. Do not claim hardware validation from simulation or compilation.
+- Follow the strict lint policy and staged validation in [the pre-hardware plan](docs/pre-hardware-plan.md). Each future crate must opt into workspace lints.
+- Code reviews must assess correctness, design, readability, simplicity, type safety, API usability, performance, memory use, and test value. Prioritise concrete findings; passing checks alone do not establish code quality.
+- Distinguish agreed decisions from proposals. Consult the project plan before architectural changes; illustrative APIs, dependencies, and earlier chat suggestions are not settled decisions.
