@@ -8,10 +8,22 @@ connecting hardware.
 
 ## Status
 
-Phase 2 provides the dependency-free `air-quality-core` crate and CI. Desktop
-simulation, display rendering, persistence, and firmware follow in later phases.
-See the [pre-hardware plan](docs/pre-hardware-plan.md) for the sequence and
-completion criteria.
+Phase 3 adds a reusable virtual clock and scripted inputs in `pincushion-sim`.
+The air-quality simulator runs the same `no_std` core intended for firmware.
+Display rendering and persistence follow in later phases.
+
+## Run the simulator
+
+```sh
+cargo run --locked -p air-quality-sim
+cargo run --locked -p air-quality-sim -- 3
+```
+
+The optional day count defaults to one and accepts 1–255. Each simulated day
+starts at 450 ppm. CO₂ rises from 08:00, a reading goes missing at noon, and a
+communication fault lasts from 12:05 until recovery at 12:15. The runner prints
+the final 24 hours of five-minute samples and their valid CO₂ mean. It runs
+without sleeps, hardware or a window system.
 
 ## Development conventions
 
@@ -48,7 +60,7 @@ by the caller; no hardware timing policy is hard-coded.
 
 ## Workspace direction
 
-Reusable host tools will live in `crates/`; experiments will live in
+Reusable host tools live in `crates/`; experiments live in
 `projects/<name>/`, each with its own core, simulator runner, and firmware packages.
 The first experiment will establish deterministic clock/scenario utilities and
 headless display preview/export that later projects can reuse. Shared tools stay
@@ -58,8 +70,8 @@ future choice.
 
 ## First experiment
 
-The initial simulator will model CO₂, temperature, and relative humidity, with
-bounded history, missing-data handling, and monochrome display rendering.
+The simulator models CO₂, temperature, and relative humidity, with
+bounded history and missing-data handling. Monochrome rendering is planned.
 RP2350 firmware and an SCD41 are provisional hardware choices. The exact board,
 display dimensions/controller revision, storage budget, and sampling policy remain
 to be confirmed. A 400 × 300 preview is an initial design assumption.

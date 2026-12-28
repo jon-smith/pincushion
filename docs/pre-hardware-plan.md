@@ -157,6 +157,20 @@ including failures, advances the next deadline from the supplied attempt complet
 time to avoid catch-up bursts. Checked timestamp overflow leaves the schedule unchanged.
 Time is session-relative; persisted clock/reboot semantics remain for phase 5.
 
+## Phase 3 simulation
+
+Run `cargo run --locked -p air-quality-sim -- 3` for three virtual days.
+The runner checks the core schedule every simulated minute and retains 288
+five-minute observations. These are scenario settings, independent of hardware.
+
+To reuse the framework, add a host package under `projects/<name>/sim` to the
+workspace and inherit `pincushion-sim` from workspace dependencies. Pass a step,
+exclusive end time, initial input and strictly ordered changes to `scenario`.
+Feed each timestamp and active input into the project core. Model faults as
+project inputs. The [button example](../crates/pincushion-sim/tests/button_led.rs)
+shows how to use the same runner without air-quality types. Workspace tests
+and Clippy cover new host members automatically.
+
 ## Completion criteria
 
 One documented command runs a repeatable simulated day, renders current readings

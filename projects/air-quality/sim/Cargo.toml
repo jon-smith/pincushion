@@ -1,0 +1,13 @@
+[package]
+name = "air-quality-sim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+air-quality-core.workspace = true
+pincushion-sim.workspace = true
+
+[lints]
+workspace = true

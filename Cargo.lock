@@ -5,3 +5,15 @@ version = 4
 [[package]]
 name = "air-quality-core"
 version = "0.1.0"
+
+[[package]]
+name = "air-quality-sim"
+version = "0.1.0"
+dependencies = [
+ "air-quality-core",
+ "pincushion-sim",
+]
+
+[[package]]
+name = "pincushion-sim"
+version = "0.1.0"
