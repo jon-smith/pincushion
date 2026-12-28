@@ -1,0 +1,10 @@
+/target/
+/scratch/
+/.local/
+/simulator-output/
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Commit Cargo.lock for reproducible application and firmware builds.
