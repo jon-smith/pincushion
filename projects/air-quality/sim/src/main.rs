@@ -1,8 +1,11 @@
+use air_quality_core::display;
 use air_quality_core::{
     Co2, Error, Humidity, Instant, Measurement, Monitor, Observation, Reading, Sample, Sampling,
     SensorError, Temperature,
 };
+use pincushion_display::{Frame, preview};
 use pincushion_sim::scenario;
+use std::path::Path;
 use std::{
     io::{self, Write},
     num::{NonZeroU8, NonZeroU64},
@@ -13,6 +16,16 @@ const ARRIVAL: u64 = 8 * 3600;
 const DAY: u64 = 86_400;
 const INTERVAL: NonZeroU64 = NonZeroU64::new(300).expect("five minutes is positive");
 type History = Monitor<288>;
+
+const DAILY_CHANGES: [(Duration, Room); 4] = [
+    (Duration::from_secs(ARRIVAL), Room::Occupied),
+    (Duration::from_hours(12), Room::Missing),
+    (Duration::from_mins(725), Room::Offline),
+    (Duration::from_mins(735), Room::Normal),
+];
+
+#[cfg(feature = "window")]
+mod live;
 
 #[derive(Clone, Copy)]
 enum Room {
@@ -44,20 +57,23 @@ fn describe(error: impl std::fmt::Debug) -> String {
     format!("{error:?}")
 }
 
+fn daily_ticks(
+    step: Duration,
+) -> Result<impl Iterator<Item = (Duration, &'static Room)> + Clone, String> {
+    scenario(
+        step,
+        Duration::from_secs(DAY),
+        &Room::Normal,
+        &DAILY_CHANGES,
+    )
+    .map_err(describe)
+}
+
 fn simulate(days: NonZeroU8) -> Result<History, String> {
     let mut monitor = History::new(INTERVAL).map_err(describe)?;
     let mut sampling = Sampling::new(Instant(0), INTERVAL);
     for day in 0..days.get() {
-        let seconds = Duration::from_secs;
-        let changes = [
-            (seconds(ARRIVAL), Room::Occupied),
-            (seconds(12 * 3600), Room::Missing),
-            (seconds(12 * 3600 + 300), Room::Offline),
-            (seconds(12 * 3600 + 900), Room::Normal),
-        ];
-        let ticks =
-            scenario(seconds(60), seconds(DAY), &Room::Normal, &changes).map_err(describe)?;
-        for (elapsed, &room) in ticks {
+        for (elapsed, &room) in daily_ticks(Duration::from_mins(1))? {
             let at = Instant(u64::from(day) * DAY + elapsed.as_secs());
             if sampling.is_due(at).map_err(describe)? {
                 let observation = observe(room, elapsed.as_secs()).map_err(describe)?;
@@ -92,15 +108,82 @@ fn write_report(mut out: impl Write, days: NonZeroU8, monitor: &History) -> io::
     Ok(())
 }
 
+fn export_dashboard<C: display::Ink>(
+    monitor: &History,
+    now: Instant,
+    mut frame: Frame<C>,
+    path: &Path,
+) -> Result<(), String> {
+    display::render(monitor, now, &mut frame).map_err(describe)?;
+    frame.save(path).map_err(describe)
+}
+
 fn main() -> Result<(), String> {
-    let mut args = std::env::args_os().skip(1);
-    let days = args
-        .next()
-        .map_or(Some(NonZeroU8::MIN), |arg| arg.to_str()?.parse().ok());
-    let (Some(days), None) = (days, args.next()) else {
-        return Err("usage: air-quality-sim [days 1-255]".into());
-    };
+    let mut days = None;
+    let mut export = false;
+    let mut show = false;
+    let mut live = false;
+    let mut gray = false;
+    for arg in std::env::args_os().skip(1) {
+        match arg.to_str() {
+            Some("--gray") => gray = true,
+            Some("--png") => export = true,
+            Some("--preview") => show = true,
+            Some("--live") => live = true,
+            Some(value) if days.is_none() => {
+                days = Some(
+                    value
+                        .parse()
+                        .map_err(|_| "expected a day count from 1 to 255")?,
+                );
+            }
+            _ => {
+                return Err(
+                    "usage: air-quality-sim [days 1-255] [--png] [--preview] [--gray] [--live]"
+                        .into(),
+                );
+            }
+        }
+    }
+    if live {
+        if days.is_some() || export || show {
+            return Err("--live accepts --gray and runs continuously until closed".into());
+        }
+        #[cfg(feature = "window")]
+        return live::run(gray);
+        #[cfg(not(feature = "window"))]
+        return Err("enable the window feature with --features window".into());
+    }
+    let days = days.unwrap_or(NonZeroU8::MIN);
     let monitor = simulate(days)?;
+    if export || show || gray {
+        let now = Instant(u64::from(days.get()) * DAY - INTERVAL.get());
+        std::fs::create_dir_all("simulator-output").map_err(describe)?;
+        let path = Path::new(if gray {
+            "simulator-output/air-quality-gray.png"
+        } else {
+            "simulator-output/air-quality.png"
+        });
+        if gray {
+            export_dashboard(
+                &monitor,
+                now,
+                Frame::four_levels(display::SIZE).map_err(describe)?,
+                path,
+            )?;
+        } else {
+            export_dashboard(
+                &monitor,
+                now,
+                Frame::new(display::SIZE).map_err(describe)?,
+                path,
+            )?;
+        }
+        if show {
+            preview(path).map_err(describe)?;
+        }
+        return Ok(());
+    }
     match write_report(io::stdout().lock(), days, &monitor) {
         Err(error) if error.kind() != io::ErrorKind::BrokenPipe => Err(error.to_string()),
         _ => Ok(()),
