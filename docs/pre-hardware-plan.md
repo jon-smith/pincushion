@@ -157,7 +157,7 @@ humidity validity. It excludes gaps/faults and rounds down, without interpolatio
 The sampling schedule starts at a supplied instant. Every acquisition attempt,
 including failures, advances the next deadline from the supplied attempt completion
 time to avoid catch-up bursts. Checked timestamp overflow leaves the schedule unchanged.
-Time is session-relative; persisted clock/reboot semantics remain for phase 5.
+Time is session-relative; see Phase 5 for restart semantics.
 
 ## Phase 3 simulation
 
@@ -190,6 +190,42 @@ replace `--png` with `--preview` to open it in the desktop viewer. Enable
 the optional window backend with
 `cargo run --locked -p air-quality-sim --features window -- --live` for
 interactive playback of the same deterministic daily scenario.
+
+## Phase 5 persistence
+
+Each sampled boot/run receives an increasing nonzero 32-bit session ID.
+Elapsed seconds restart at zero; downtime is unknown and never interpolated.
+Boots without saved observations do not consume an ID. IDs cannot wrap.
+The host retains 1,152 observations across all sessions (four days at the
+five-minute interval), evicting the oldest observation first. The display
+shows up to 288 observations from one session; archived charts end at that
+session's last retained sample. N cycles through older sessions and L returns
+to live; sampling continues. A fully evicted selection returns to live.
+Physical short/long button presses are deferred to hardware integration.
+
+The allocation-free archive requires `N * size_of::<StoredSample>()` bytes
+plus ring metadata; the renderer additionally uses its existing monitor.
+Capacity and write budgets on hardware remain provisional.
+
+Version 1 snapshots use little-endian integers: a nine-byte header (PAQH,
+version byte, u32 record count), followed by 26-byte records. Each record
+contains u32 session ID, u64 elapsed seconds, one observation tag, three
+three-byte measurement fields (state byte and two-byte value), and CRC-32
+over those 22 payload bytes. Observation tags 0–3 mean missing, reading,
+communication fault and invalid-data fault, respectively. Field states 0–2
+mean missing, valid and invalid. Unused bytes are zero; temperature is signed
+and other values are unsigned in their existing units. Maximum host snapshot
+size is 29,961 bytes.
+The loader rejects bad checksums, invalid measurements/order, truncation,
+trailing data, unsupported versions and counts above its configured capacity.
+
+Storage is opt-in via `--store PATH`. The headless runner saves the completed
+batch, and live playback saves each sample; the host writes a sibling temporary
+file, syncs it and replaces the previous snapshot. One writer per path is
+required. This is not a flash format or power-loss durability guarantee.
+Invalid/unreadable existing files stop startup without overwriting them.
+Live save failures are shown in the title; sampling continues and retries
+on the next observation. Hardware flash, RTC and USB export remain deferred.
 
 ## Completion criteria
 

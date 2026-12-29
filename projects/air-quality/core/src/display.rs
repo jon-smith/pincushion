@@ -1,5 +1,5 @@
 //! Air-quality dashboard for monochrome and four-level e-ink.
-use super::{Instant, Measurement, Monitor, Observation, Reading, Status};
+use super::{Instant, Measurement, Monitor, Observation, Reading, Status, history::SessionId};
 use embedded_graphics::{
     mono_font::{
         MonoTextStyle,
@@ -107,15 +107,48 @@ pub fn render<const N: usize, D: DrawTarget<Color: Ink>>(
     now: Instant,
     target: &mut D,
 ) -> Result<(), D::Error> {
+    render_snapshot(monitor, now, None, target)
+}
+
+/// Draws a retained session at its last observation, not the current clock.
+pub fn render_historical<const N: usize, D: DrawTarget<Color: Ink>>(
+    monitor: &Monitor<N>,
+    session: SessionId,
+    target: &mut D,
+) -> Result<(), D::Error> {
+    let end = monitor
+        .history()
+        .last()
+        .map_or(Instant(0), |sample| sample.at);
+    render_snapshot(monitor, end, Some(session), target)
+}
+
+fn render_snapshot<const N: usize, D: DrawTarget<Color: Ink>>(
+    monitor: &Monitor<N>,
+    now: Instant,
+    session: Option<SessionId>,
+    target: &mut D,
+) -> Result<(), D::Error> {
     target.clear(D::Color::PAPER)?;
     let (state, current) = match monitor.status(now) {
-        Ok(Status::Fresh(r)) => ("CURRENT", Some(r)),
+        Ok(Status::Fresh(r)) => (
+            if session.is_some() {
+                "LAST READING"
+            } else {
+                "CURRENT"
+            },
+            Some(r),
+        ),
         Ok(Status::Stale(r)) => ("STALE", Some(r)),
         Ok(Status::Fault(_)) => ("SENSOR FAULT", None),
         Ok(Status::Missing) => ("NO READING", None),
         Err(_) => ("CLOCK ERROR", None),
     };
-    label(target, 14, 10, "INDOOR AIR", false)?;
+    let heading: Label = session.map_or_else(
+        || format!("INDOOR AIR").unwrap_or_default(),
+        |id| format!("SESSION {}", id.get()).unwrap_or_default(),
+    );
+    label(target, 14, 10, &heading, false)?;
     label(
         target,
         386 - 8 * i32::try_from(state.len()).unwrap_or_default(),
@@ -157,12 +190,13 @@ pub fn render<const N: usize, D: DrawTarget<Color: Ink>>(
     label(target, 286, 72, &humidity, true)?;
     label(target, 14, 118, "CO2 / PPM", false)?;
     label(target, 314, 118, "LAST 24 H", false)?;
-    chart(monitor, now, target)
+    chart(monitor, now, session.is_some(), target)
 }
 
 fn chart<const N: usize, D: DrawTarget<Color: Ink>>(
     monitor: &Monitor<N>,
     now: Instant,
+    historical: bool,
     target: &mut D,
 ) -> Result<(), D::Error> {
     let events = || {
@@ -212,7 +246,11 @@ fn chart<const N: usize, D: DrawTarget<Color: Ink>>(
     if empty {
         label(target, 167, 194, "NO CO2 DATA", false)?;
     }
-    for (x, name) in [(60, "-24h"), (206, "-12h"), (361, "NOW")] {
+    for (x, name) in [
+        (60, "-24h"),
+        (206, "-12h"),
+        (361, if historical { "END" } else { "NOW" }),
+    ] {
         label(target, x, 279, name, false)?;
     }
     Ok(())
