@@ -11,16 +11,16 @@
 - Put focused tests of a type or module in a `#[cfg(test)] mod tests` beside its implementation (`lib.rs` for a small crate). Exercising public methods alone is not a reason to use `tests/`.
 - Reserve `tests/` for meaningful integration boundaries: cooperating components, adapters, or end-to-end scenarios tested as an external crate consumer. Choose placement by the behaviour under test, not whether it is publicly accessible.
 - Declare test-only libraries under `[dev-dependencies]` and keep host-only test code and imports inside `#[cfg(test)]` modules.
-- Enforce production `no_std` compatibility in CI with `cargo check -p air-quality-core --lib --target thumbv8m.main-none-eabihf --locked`; add equivalent checks for future embedded libraries. This catches accidental `std` dependencies. `#![no_std]` alone does not prohibit explicitly linking `std`.
+- Add an explicit bare-metal library check in [CI](.github/workflows/ci.yml) for each embedded core to catch accidental `std` dependencies.
 - Avoid panic paths; use checked operations and return errors. Treat sensor failures, unavailable readings, and storage failures as expected states.
 - Keep each project’s application core allocation-free and `no_std`. Keep host dependencies, hardware drivers, and executor choices outside it.
-- Put reusable simulation/test/display utilities in `crates/` and experiment packages in `projects/<name>/`. Shared crates must not depend on project crates or contain project-specific models, layouts, or storage schemas.
+- Put reusable simulation/test/display utilities in `crates/` and experiment packages in `projects/<name>/`. Add each package to the workspace. Shared crates must not depend on project crates or contain project-specific models, layouts, or storage schemas.
 - Reuse the common virtual clock, scenario utilities, and preview/export backends across projects. Keep abstractions small and validate reuse with a second minimal test client; do not create a speculative universal device framework.
 - Inject time and sensor inputs. Tests and accelerated simulation must not depend on wall-clock sleeps or nondeterministic randomness.
 - Bound buffers, history, and retry behaviour. Document units, capacities, overflow behaviour, and memory costs where they affect correctness.
 - Forbid unsafe code in application crates. If a hardware boundary requires local unsafe code, scope the lint exception narrowly and document the safety invariant; do not weaken the workspace policy globally.
 - Keep host builds independent of firmware targets. Do not set a workspace-wide default embedded target or assume every feature combination is compatible.
 - Keep changes focused. Run relevant formatting, linting, and tests when available; report checks that cannot run. Do not claim hardware validation from simulation or compilation.
-- Follow the strict lint policy and staged validation in [the pre-hardware plan](docs/pre-hardware-plan.md). Each future crate must opt into workspace lints.
+- Opt each crate into the lint policy in [Cargo.toml](Cargo.toml). Follow the validation matrix in [CI](.github/workflows/ci.yml).
 - Code reviews must assess correctness, design, readability, simplicity, type safety, API usability, performance, memory use, and test value. Prioritise concrete findings; passing checks alone do not establish code quality.
-- Distinguish agreed decisions from proposals. Consult the project plan before architectural changes; illustrative APIs, dependencies, and earlier chat suggestions are not settled decisions.
+- Distinguish agreed decisions from proposals. Consult the [workspace overview](README.md#workspace) before architectural changes and the [hardware assumptions](docs/hardware.md) before board-specific changes.
