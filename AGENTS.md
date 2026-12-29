@@ -11,10 +11,10 @@
 - Put focused tests of a type or module in a `#[cfg(test)] mod tests` beside its implementation (`lib.rs` for a small crate). Exercising public methods alone is not a reason to use `tests/`.
 - Reserve `tests/` for meaningful integration boundaries: cooperating components, adapters, or end-to-end scenarios tested as an external crate consumer. Choose placement by the behaviour under test, not whether it is publicly accessible.
 - Declare test-only libraries under `[dev-dependencies]` and keep host-only test code and imports inside `#[cfg(test)]` modules.
-- Enforce production `no_std` compatibility in CI with `cargo check -p air-quality-core --lib --target thumbv8m.main-none-eabihf --locked`; add equivalent checks for future embedded libraries. This catches accidental `std` dependencies. `#![no_std]` alone does not prohibit explicitly linking `std`.
+- Add an explicit bare-metal library check in [CI](.github/workflows/ci.yml) for each embedded core to catch accidental `std` dependencies.
 - Avoid panic paths; use checked operations and return errors. Treat sensor failures, unavailable readings, and storage failures as expected states.
 - Keep each project’s application core allocation-free and `no_std`. Keep host dependencies, hardware drivers, and executor choices outside it.
-- Put reusable simulation/test/display utilities in `crates/` and experiment packages in `projects/<name>/`. Shared crates must not depend on project crates or contain project-specific models, layouts, or storage schemas.
+- Put reusable simulation/test/display utilities in `crates/` and experiment packages in `projects/<name>/`. Add each package to the workspace. Shared crates must not depend on project crates or contain project-specific models, layouts, or storage schemas.
 - Reuse the common virtual clock, scenario utilities, and preview/export backends across projects. Keep abstractions small and validate reuse with a second minimal test client; do not create a speculative universal device framework.
 - Inject time and sensor inputs. Tests and accelerated simulation must not depend on wall-clock sleeps or nondeterministic randomness.
 - Bound buffers, history, and retry behaviour. Document units, capacities, overflow behaviour, and memory costs where they affect correctness.
