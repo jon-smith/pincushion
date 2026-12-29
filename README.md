@@ -19,7 +19,13 @@ cargo run --locked -p air-quality-sim --features window -- --live
 - Day count: 1–255 (default: 1).
 - Add `--gray` for four grey levels. PNGs are saved in `simulator-output/`.
 - Live playback: Space to pause, Right Arrow to step, G to switch palette,
-  F to toggle a sensor fault, Escape to close. Linux requires X11.
+  F to toggle a sensor fault, N for older sessions, L for live, Escape to close.
+  Linux requires X11.
+
+## Persist history
+
+Add `--store simulator-output/history.bin` to a simulation or live run.
+Each run starts a new session; the latest 1,152 observations survive restarts.
 
 ## Workspace
 

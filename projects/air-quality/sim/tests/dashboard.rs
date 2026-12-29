@@ -78,3 +78,41 @@ fn grayscale_adds_two_intermediate_shades_without_changing_monochrome() {
             .all(|&v| v == 0 || v == 255)
     );
 }
+
+#[test]
+fn historical_dashboard_labels_session_and_ends_at_its_last_sample() {
+    use air_quality_core::history::{Archive, SessionId, StoredSample};
+
+    let id = SessionId::FIRST;
+    let mut archive = Archive::<3>::new();
+    for (at, ppm) in [(0, 600), (3600, 900)] {
+        archive
+            .record(StoredSample {
+                session: id,
+                sample: Sample {
+                    at: Instant(at),
+                    observation: Observation::Reading(Reading {
+                        co2: Measurement::Valid(Co2::from_ppm(ppm).expect("positive CO2")),
+                        temperature: Measurement::Missing,
+                        humidity: Measurement::Invalid,
+                    }),
+                },
+            })
+            .expect("ordered sample");
+    }
+    let monitor = archive
+        .monitor::<8>(id, NonZeroU64::new(3600).expect("positive interval"))
+        .expect("positive capacity");
+    let mut historical = Frame::new(display::SIZE).expect("frame fits");
+    display::render_historical(&monitor, id, &mut historical).expect("infallible drawing");
+    let live = dashboard(&[(0, Some(600)), (3600, Some(900))], 3600);
+    assert!(
+        historical
+            .rows()
+            .skip(135)
+            .take(135)
+            .eq(live.rows().skip(135).take(135))
+    );
+    assert!(!historical.rows().take(30).eq(live.rows().take(30)));
+    assert!(!historical.rows().skip(275).eq(live.rows().skip(275)));
+}
