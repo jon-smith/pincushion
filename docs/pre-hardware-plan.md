@@ -133,8 +133,19 @@ Shared crates and every project must retain explicit CI coverage.
 
 Install the embedded target before running the cross-target check. The core must
 compile without host-only features; a successful host test alone does not establish
-`no_std` compatibility. Document simulator/scenario commands with their actual CLI
-when implemented. Firmware builds get their own checks and target configuration.
+`no_std` compatibility. Firmware builds get their own checks and target
+configuration.
+
+The workspace tests exercise daily scenarios, headless rendering and PNG export,
+restart recovery, bounded retention and damaged snapshots. Run the [pre-hardware
+demo](../README.md#pre-hardware-demo) to inspect the exported dashboards and
+retain a two-session snapshot.
+
+For a new project, add its core and simulator packages to the root workspace and
+opt into workspace lints in each package. Workspace tests and Clippy pick up
+the host packages. Add an explicit CI library check for each embedded core on its
+supported bare-metal target, and list any supported optional backends in the
+validation commands above.
 
 ## Phase 2 behaviour
 

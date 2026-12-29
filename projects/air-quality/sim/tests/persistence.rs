@@ -17,17 +17,25 @@ impl Drop for TestDirectory {
     }
 }
 
-fn run(path: &Path, days: &str) -> io::Result<()> {
+fn run(directory: &Path, days: &str, export: &[&str]) -> io::Result<()> {
     let output = Command::new(env!("CARGO_BIN_EXE_air-quality-sim"))
-        .arg("--store")
-        .arg(path)
+        .current_dir(directory)
+        .args(["--store", "history.bin"])
         .arg(days)
+        .args(export)
         .output()?;
     if !output.status.success() {
         return Err(io::Error::other(
             String::from_utf8_lossy(&output.stderr).into_owned(),
         ));
     }
+    Ok(())
+}
+
+fn check_dashboard(directory: &Path, filename: &str) -> io::Result<()> {
+    let png = fs::read(directory.join("simulator-output").join(filename))?;
+    // PNG signature followed by the IHDR length, type, width and height.
+    assert!(png.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\x01\x90\0\0\x01\x2c"));
     Ok(())
 }
 
@@ -56,9 +64,11 @@ fn independent_processes_restore_sessions_and_bound_retention() -> io::Result<()
     let directory = TestDirectory(directory);
     let path = directory.0.join("history.bin");
 
-    run(&path, "1")?;
+    run(&directory.0, "1", &["--png"])?;
+    check_dashboard(&directory.0, "air-quality.png")?;
     let first = read_snapshot(&path)?;
-    run(&path, "1")?;
+    run(&directory.0, "1", &["--png", "--gray"])?;
+    check_dashboard(&directory.0, "air-quality-gray.png")?;
     let restored = read_snapshot(&path)?;
     assert!(restored.iter().take(288).eq(first.iter()));
     assert!(
@@ -73,8 +83,11 @@ fn independent_processes_restore_sessions_and_bound_retention() -> io::Result<()
     assert!(restored.iter().any(|record| record.session.get() == 2
         && record.sample.at == Instant(43500)
         && record.sample.observation == Observation::Fault(SensorError::Communication)));
+    assert!(restored.iter().any(|record| record.session.get() == 2
+        && record.sample.at == Instant(44100)
+        && matches!(record.sample.observation, Observation::Reading(_))));
 
-    run(&path, "5")?;
+    run(&directory.0, "5", &[])?;
     let retained = read_snapshot(&path)?;
     assert!(
         retained

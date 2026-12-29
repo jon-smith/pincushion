@@ -27,6 +27,20 @@ cargo run --locked -p air-quality-sim --features window -- --live
 Add `--store simulator-output/history.bin` to a simulation or live run.
 Each run starts a new session; the latest 1,152 observations survive restarts.
 
+## Pre-hardware demo
+
+Run from the workspace root.
+
+```sh
+sh scripts/pre-hardware-demo.sh
+```
+
+The demo runs the same virtual day twice, including a missing reading, a
+communication fault and recovery. The second run reloads the first day's
+history and appends a new session. Each demo prints the paths to its own
+history file and to the directory containing the monochrome and grayscale
+400 × 300 PNGs.
+
 ## Workspace
 
 - `crates/` — reusable simulation and display utilities.
