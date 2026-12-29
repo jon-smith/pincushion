@@ -52,9 +52,12 @@ simulation. Hardware and host dependencies stay outside application cores.
 
 ## Development
 
-See the [project plan](docs/pre-hardware-plan.md) for architecture, milestones
-and validation commands. Hardware choices remain provisional; see
-[hardware assumptions](docs/hardware.md).
+The [CI workflow](.github/workflows/ci.yml) lists the validation commands for
+formatting, host builds with and without the optional window, and the embedded
+core. For a new project, add its packages to the workspace, inherit workspace
+lints, and add an explicit bare-metal CI check for its core.
+
+See [hardware assumptions](docs/hardware.md) before starting board integration.
 
 ## License
 

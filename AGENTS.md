@@ -21,6 +21,6 @@
 - Forbid unsafe code in application crates. If a hardware boundary requires local unsafe code, scope the lint exception narrowly and document the safety invariant; do not weaken the workspace policy globally.
 - Keep host builds independent of firmware targets. Do not set a workspace-wide default embedded target or assume every feature combination is compatible.
 - Keep changes focused. Run relevant formatting, linting, and tests when available; report checks that cannot run. Do not claim hardware validation from simulation or compilation.
-- Follow the strict lint policy and staged validation in [the pre-hardware plan](docs/pre-hardware-plan.md). Each future crate must opt into workspace lints.
+- Opt each crate into the lint policy in [Cargo.toml](Cargo.toml). Follow the validation matrix in [CI](.github/workflows/ci.yml).
 - Code reviews must assess correctness, design, readability, simplicity, type safety, API usability, performance, memory use, and test value. Prioritise concrete findings; passing checks alone do not establish code quality.
-- Distinguish agreed decisions from proposals. Consult the project plan before architectural changes; illustrative APIs, dependencies, and earlier chat suggestions are not settled decisions.
+- Distinguish agreed decisions from proposals. Consult the [workspace overview](README.md#workspace) before architectural changes and the [hardware assumptions](docs/hardware.md) before board-specific changes.
