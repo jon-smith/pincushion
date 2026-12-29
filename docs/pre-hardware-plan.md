@@ -121,6 +121,8 @@ Phase 2 implements the workspace, inherited lints, application core, and require
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
+cargo clippy --workspace --all-targets --features air-quality-sim/window --locked -- -D warnings
+cargo test --workspace --features air-quality-sim/window --locked
 rustup target add thumbv8m.main-none-eabihf
 cargo check -p air-quality-core --lib --target thumbv8m.main-none-eabihf --locked
 ```
@@ -184,7 +186,10 @@ Firmware can supply a `BinaryColor` or four-level `Gray2` drawing target.
 The simulator defaults to monochrome. Add `--gray` for four levels. Actual
 panel support and refresh modes still need hardware verification. Run
 `cargo run --locked -p air-quality-sim -- --png` for a headless image or
-replace `--png` with `--preview` to open it in the desktop viewer.
+replace `--png` with `--preview` to open it in the desktop viewer. Enable
+the optional window backend with
+`cargo run --locked -p air-quality-sim --features window -- --live` for
+interactive playback of the same deterministic daily scenario.
 
 ## Completion criteria
 

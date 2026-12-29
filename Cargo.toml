@@ -6,6 +6,7 @@ members = ["crates/pincushion-display", "crates/pincushion-sim", "projects/air-q
 embedded-graphics = "0.8"
 heapless = "0.9"
 png = "0.18"
+minifb = { version = "0.28", default-features = false, features = ["x11"] }
 pincushion-display = { path = "crates/pincushion-display" }
 pincushion-sim = { path = "crates/pincushion-sim" }
 air-quality-core = { path = "projects/air-quality/core" }

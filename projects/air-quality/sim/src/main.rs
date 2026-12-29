@@ -17,6 +17,16 @@ const DAY: u64 = 86_400;
 const INTERVAL: NonZeroU64 = NonZeroU64::new(300).expect("five minutes is positive");
 type History = Monitor<288>;
 
+const DAILY_CHANGES: [(Duration, Room); 4] = [
+    (Duration::from_secs(ARRIVAL), Room::Occupied),
+    (Duration::from_hours(12), Room::Missing),
+    (Duration::from_mins(725), Room::Offline),
+    (Duration::from_mins(735), Room::Normal),
+];
+
+#[cfg(feature = "window")]
+mod live;
+
 #[derive(Clone, Copy)]
 enum Room {
     Normal,
@@ -47,20 +57,23 @@ fn describe(error: impl std::fmt::Debug) -> String {
     format!("{error:?}")
 }
 
+fn daily_ticks(
+    step: Duration,
+) -> Result<impl Iterator<Item = (Duration, &'static Room)> + Clone, String> {
+    scenario(
+        step,
+        Duration::from_secs(DAY),
+        &Room::Normal,
+        &DAILY_CHANGES,
+    )
+    .map_err(describe)
+}
+
 fn simulate(days: NonZeroU8) -> Result<History, String> {
     let mut monitor = History::new(INTERVAL).map_err(describe)?;
     let mut sampling = Sampling::new(Instant(0), INTERVAL);
     for day in 0..days.get() {
-        let seconds = Duration::from_secs;
-        let changes = [
-            (seconds(ARRIVAL), Room::Occupied),
-            (seconds(12 * 3600), Room::Missing),
-            (seconds(12 * 3600 + 300), Room::Offline),
-            (seconds(12 * 3600 + 900), Room::Normal),
-        ];
-        let ticks =
-            scenario(seconds(60), seconds(DAY), &Room::Normal, &changes).map_err(describe)?;
-        for (elapsed, &room) in ticks {
+        for (elapsed, &room) in daily_ticks(Duration::from_mins(1))? {
             let at = Instant(u64::from(day) * DAY + elapsed.as_secs());
             if sampling.is_due(at).map_err(describe)? {
                 let observation = observe(room, elapsed.as_secs()).map_err(describe)?;
@@ -109,12 +122,14 @@ fn main() -> Result<(), String> {
     let mut days = None;
     let mut export = false;
     let mut show = false;
+    let mut live = false;
     let mut gray = false;
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--gray") => gray = true,
             Some("--png") => export = true,
             Some("--preview") => show = true,
+            Some("--live") => live = true,
             Some(value) if days.is_none() => {
                 days = Some(
                     value
@@ -124,10 +139,20 @@ fn main() -> Result<(), String> {
             }
             _ => {
                 return Err(
-                    "usage: air-quality-sim [days 1-255] [--png] [--preview] [--gray]".into(),
+                    "usage: air-quality-sim [days 1-255] [--png] [--preview] [--gray] [--live]"
+                        .into(),
                 );
             }
         }
+    }
+    if live {
+        if days.is_some() || export || show {
+            return Err("--live accepts --gray and runs continuously until closed".into());
+        }
+        #[cfg(feature = "window")]
+        return live::run(gray);
+        #[cfg(not(feature = "window"))]
+        return Err("enable the window feature with --features window".into());
     }
     let days = days.unwrap_or(NonZeroU8::MIN);
     let monitor = simulate(days)?;

@@ -12,13 +12,14 @@ pub enum ScenarioError {
 ///
 /// Supply a positive step and strictly increasing change times. Each input
 /// remains active until replaced. At each tick the latest change at or before
-/// that tick wins, so short pulses between ticks can be missed.
+/// that tick wins, so short pulses between ticks can be missed. The iterator
+/// can be cloned or cycled without copying the inputs.
 pub fn scenario<'a, T>(
     step: Duration,
     end: Duration,
     initial: &'a T,
     changes: &'a [(Duration, T)],
-) -> Result<impl Iterator<Item = (Duration, &'a T)>, ScenarioError> {
+) -> Result<impl Iterator<Item = (Duration, &'a T)> + Clone, ScenarioError> {
     if step.is_zero() {
         return Err(ScenarioError::ZeroStep);
     }

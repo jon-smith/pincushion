@@ -100,3 +100,6 @@ pub fn preview(path: &Path) -> io::Result<()> {
         Err(io::Error::other("image viewer failed"))
     }
 }
+
+#[cfg(feature = "window")]
+pub mod window;

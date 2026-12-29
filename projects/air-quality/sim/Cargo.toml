@@ -12,3 +12,6 @@ pincushion-sim.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+window = ["pincushion-display/window"]

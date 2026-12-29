@@ -22,8 +22,12 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Lint host code and tests
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Lint optional desktop window
+        run: cargo clippy --workspace --all-targets --features air-quality-sim/window --locked -- -D warnings
       - name: Test host code
         run: cargo test --workspace --locked
+      - name: Test optional desktop window logic
+        run: cargo test --workspace --features air-quality-sim/window --locked
       - name: Export headless dashboard
         run: cargo run --locked -p air-quality-sim -- --png
       - name: Check embedded core

@@ -11,3 +11,7 @@ workspace = true
 [dependencies]
 embedded-graphics.workspace = true
 png.workspace = true
+minifb = { workspace = true, optional = true }
+
+[features]
+window = ["dep:minifb"]
